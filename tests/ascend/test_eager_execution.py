@@ -719,6 +719,32 @@ def test_upload_ints_at_bulk_threshold(
         torch.testing.assert_close(actual, torch.tensor(values, dtype=dtype))
 
 
+def test_upload_ints_rejects_int32_overflow(native_attention: SimpleNamespace) -> None:
+    runner = native_attention.runner.AscendModelRunner(SimpleNamespace(), torch.device("cpu"))
+    for values in ((2**31,), (-(2**31) - 1,)):
+        with pytest.raises(RuntimeError, match="overflow"):
+            runner._upload_ints(values, torch.int32)
+    # int64 inputs still upload large values unchanged.
+    expected = torch.tensor([2**31], dtype=torch.int64)
+    torch.testing.assert_close(runner._upload_ints((2**31,), torch.int64), expected)
+
+
+def test_upload_ints_short_tuple_avoids_torch_tensor(
+    native_attention: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runner = native_attention.runner.AscendModelRunner(SimpleNamespace(), torch.device("cpu"))
+    values = tuple(range(256))
+
+    def fail(*args: object, **kwargs: object) -> torch.Tensor:
+        raise AssertionError("tuple upload must not allocate through torch.tensor")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(torch, "tensor", fail)
+        actual = runner._upload_ints(values, torch.int32)
+    assert actual.dtype == torch.int32
+    torch.testing.assert_close(actual, torch.tensor(values, dtype=torch.int32))
+
+
 def test_bulk_prefill_upload_reuses_host_arrays(native_attention: SimpleNamespace) -> None:
     runner = native_attention.runner.AscendModelRunner(SimpleNamespace(), torch.device("cpu"))
     for dtype in (np.int64, np.int32):

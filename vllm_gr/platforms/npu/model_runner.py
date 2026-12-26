@@ -14,7 +14,6 @@ import numpy as np
 import torch
 
 from .input_batch import (
-    BULK_UPLOAD_MIN_ELEMENTS,
     HostVector,
     RequestState,
     prepare_input_batch,
@@ -492,10 +491,15 @@ class AscendModelRunner:
             raise TypeError(f"Expected int32 or int64 for Ascend inputs, got {dtype}")
         if isinstance(values, np.ndarray):
             return torch.from_numpy(values).to(device=self.device, dtype=dtype)
-        if len(values) < BULK_UPLOAD_MIN_ELEMENTS:
-            return torch.tensor(values, dtype=dtype, device=self.device)
-        # Stage large vectors in contiguous host memory before copying to NPU.
-        host = np.fromiter(values, dtype=np_dtype, count=len(values))
+        # Stage integer vectors in contiguous host memory instead of
+        # torch.tensor(tuple, device=...), so a short input-ID upload never
+        # allocates a host tensor on the request critical path. np.fromiter
+        # raises OverflowError for out-of-range Python ints; surface it as
+        # RuntimeError to keep the torch.tensor error contract.
+        try:
+            host = np.fromiter(values, dtype=np_dtype, count=len(values))
+        except OverflowError as exc:
+            raise RuntimeError(f"value cannot be converted to {dtype} without overflow") from exc
         return torch.from_numpy(host).to(self.device)
 
     def _upload_batch(self, batch: EagerInputBatch, logits_indices: tuple[int, ...]):
