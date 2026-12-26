@@ -256,6 +256,7 @@ design/runtime_patch_inventory.md:
     design/runtime_patch_inventory.md#gr-patch-010-beam-kv-and-waiting-queue-guards: [gr-patch-010-scheduler-beam-override]
     design/runtime_patch_inventory.md#gr-patch-024-ascend-allocator-cleanup-compatibility: [gr-patch-023-ascend-allocator-cleanup-compatibility]
     design/runtime_patch_inventory.md#retired-patches: [gr-patch-002-npuworker-initialization-hook,
+      gr-patch-003-flatlogprobs-fast-append-override,
       gr-patch-011-gpu-modelrunner-v1v2-overrides, gr-patch-011-cuda-modelrunner-v1v2-overrides,
       gr-patch-012-npu-modelrunner-override, gr-patch-012-ascend-stage-projection-updates,
       gr-patch-018-ascend-penalties-warmup-oom-guard, gr-patch-019-ascend-additional_config-sanitizer,
